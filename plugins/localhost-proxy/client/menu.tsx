@@ -37,8 +37,8 @@ export function ScriptMenu({ theme, layout, workspaceId, close, openInPaseo }: P
       close();
     } catch (error) { toast.show(error instanceof Error ? error.message : String(error), { variant: "error" }); }
   }
-  const message = { color: theme.colors.foregroundMuted, padding: 12 };
-  return <ScrollView style={{ maxHeight: 440, minWidth: 260 }} contentContainerStyle={{ padding: 4, gap: 2 }}>
+  const message = { color: theme.colors.foregroundMuted, padding: 6 };
+  return <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ padding: 0 }}>
     {error ? <Text style={message}>{error}</Text> : null}
     {!error && !entries && <Text style={message}>Loading services…</Text>}
     {!error && entries?.length === 0 && <Text style={message}>No running services.</Text>}
@@ -58,13 +58,13 @@ function ServiceRow({ script, theme, compact, defaultAction, onAction }: {
   const selected = actions.find((action) => action.id === defaultAction)!;
   return <View style={{ flexDirection: "row", alignItems: "center", borderRadius: 6, backgroundColor: hovered ? theme.colors.surface1 : theme.colors.surface0 }}>
     <Pressable {...hover} accessibilityRole="button" accessibilityLabel={`${selected.label}: ${script.name}`} accessibilityHint={script.url}
-      onPress={() => onAction(defaultAction)} style={{ flex: 1, minWidth: 0, minHeight: compact ? 48 : 36, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
+      onPress={() => onAction(defaultAction)} style={{ flex: 1, minWidth: 0, minHeight: compact ? 48 : 28, paddingHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>
       <Icon name="Server" size={16} color={theme.colors.foregroundMuted} />
       <Text numberOfLines={1} style={{ flexShrink: 1, color: theme.colors.foreground, fontSize: 13 }}>{script.name}</Text>
     </Pressable>
     {actions.filter((action) => action.id !== defaultAction).map((action) => <Pressable key={action.id} {...hover}
       accessibilityRole="button" accessibilityLabel={`${action.label}: ${script.name}`} accessibilityHint={script.url}
-      onPress={() => onAction(action.id)} style={({ pressed }) => ({ minWidth: compact ? 44 : 32, minHeight: compact ? 48 : 32, alignItems: "center", justifyContent: "center", borderRadius: 4, backgroundColor: pressed ? theme.colors.surface2 : "transparent" })}>
+      onPress={() => onAction(action.id)} style={({ pressed }) => ({ minWidth: compact ? 44 : 24, minHeight: compact ? 48 : 24, alignItems: "center", justifyContent: "center", borderRadius: 4, backgroundColor: pressed ? theme.colors.surface2 : "transparent" })}>
       <Icon name={action.icon} size={16} color={theme.colors.foregroundMuted} />
     </Pressable>)}
   </View>;
