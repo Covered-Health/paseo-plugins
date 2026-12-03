@@ -1,0 +1,5 @@
+{
+  "id": "localhost-proxy", "name": "Localhost proxy",
+  "description": "Copy or open stable localhost URLs for running workspace scripts.",
+  "requirements": {"paseo": ">=0.18.2"}
+}
