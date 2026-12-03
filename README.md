@@ -72,3 +72,11 @@ npm run browser-harness -- <workspace-id-for-this-checkout>
 ```
 
 The host tests launch real TypeScript and basedpyright servers. At the printed harness URL, run `await window.proof.runChecks()` for navigation, then `await window.proof.diagnosticsChecks()`, `await window.proof.hoverChecks()` and `await window.proof.signatureChecks()` for editor intelligence. These use React-owned file panes and live daemon RPCs; signature checks simulate the document-focus gate because the automated webview runs in the background. Stop the harness afterwards; the installed plugin uses only Paseo's own connection.
+
+## Stable localhost URLs
+
+`plugins/localhost-proxy` adds a **Services** header dropdown for running server scripts in the current workspace. Select a row to perform its default action, or use the two icons on the right for the alternatives. It automatically proxies them through stable `http://<Paseo-generated-slug>.localhost:6768` addresses, including WebSockets. No route configuration is needed. Choose Open in browser, Open in Paseo, or Copy URL as the default action and set the proxy port (default `6768`) in the plugin's settings. Script URL env vars use `PROXY_*` by default; select `PASEO` in settings to replace Paseo’s URL variables instead. Requires Paseo 0.18.2+; see [setup and limits](plugins/localhost-proxy/OVERVIEW.md).
+
+```sh
+paseo plugin install github:covered-health/paseo-plugins:plugins/localhost-proxy
+```
