@@ -2,7 +2,7 @@
 
 Adds a compact **Services** dropdown to each workspace header. It automatically lists running Paseo scripts that have an allocated HTTP port. Selecting a service row performs the configured default action; two icons on the right offer the other actions. No route configuration, hosts-file edits, or script changes are required.
 
-URLs look like `http://frontend--<branch>--<project>.localhost:6768`. They use a single subdomain label and a fixed port, so an OAuth provider can allow `http://*.localhost:6768/<callback-path>`. Use the same callback path in your application's OAuth configuration. Hostnames come directly from Paseo’s generated script metadata, including its normal slug shortening or collision suffix. They stay the same when a script restarts or its allocated port changes. Separate workspaces have separate hostnames.
+URLs look like `http://frontend--<hash>.localhost:6768`. The plugin generates hostnames from the script name and workspace ID on both Paseo 0.18 and 0.19+, independently of Paseo's own service URLs. They use a single subdomain label and a fixed port, so an OAuth provider can allow `http://*.localhost:6768/<callback-path>`. Use the same callback path in your application's OAuth configuration. Hostnames stay the same when a script restarts, its allocated port changes, or Paseo upgrades. Separate workspaces have separate hostnames. Updating from an older plugin changes the previous Paseo-generated hostnames; restart scripts to refresh their URL environment variables.
 
 ## Install
 
@@ -23,7 +23,7 @@ New Paseo script/service terminals, worktree terminals, and setup/teardown comma
 - `PROXY_URL`: the current service’s proxy URL (services only).
 - `PROXY_SERVICE_<NAME>_URL`: each configured service’s proxy URL, including services that have not started. Names follow Paseo’s convention: uppercase with punctuation replaced by underscores; `api-server` becomes `API_SERVER`.
 
-These values use the same Paseo-generated hostname and configured proxy port as the Services menu. The **Environment variable prefix** setting selects **PROXY** (default, preserving all Paseo variables) or **PASEO** (replacing `PASEO_URL` and `PASEO_SERVICE_<NAME>_URL` with proxy URLs). Port variables and unrelated environment values remain untouched in both modes. Point your frontend’s public origin/OAuth configuration at `PROXY_URL` when you want this proxy. Duplicate normalized names fail launch instead of silently choosing a peer.
+These values use the same hostname and configured proxy port as the Services menu. The **Environment variable prefix** setting selects **PROXY** (default, preserving all Paseo variables) or **PASEO** (replacing `PASEO_URL` and `PASEO_SERVICE_<NAME>_URL` with proxy URLs). Port variables and unrelated environment values remain untouched in both modes. Point your frontend’s public origin/OAuth configuration at `PROXY_URL` when you want this proxy. Duplicate normalized names fail launch instead of silently choosing a peer.
 
 Restart scripts after enabling the plugin or changing its port or environment prefix so they receive current URLs. Already-running processes, reused/adopted terminals, and commands launched outside these Paseo hooks cannot have their environment updated retroactively. Stopped peer URLs are predictable but return 404 until that service starts.
 
@@ -46,4 +46,4 @@ npm run typecheck
 npm test
 ```
 
-Tests exercise dropdown row/alternate actions, action errors, settings migration, HTTP, OAuth headers/cookies, changed/stopped ports, WebSocket upgrades and byte forwarding, shutdown, Paseo slug reuse, port settings and conflict recovery, and CLI discovery/cache/validation. There are no runtime npm dependencies.
+Tests exercise dropdown row/alternate actions, action errors, settings migration, HTTP, OAuth headers/cookies, changed/stopped ports, WebSocket upgrades and byte forwarding, shutdown, hostname generation on Paseo 0.18 and 0.19+, port settings and conflict recovery, and CLI discovery/cache/validation. There are no runtime npm dependencies.

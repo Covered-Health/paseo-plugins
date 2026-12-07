@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { z } from "zod";
 
 const exec = promisify(execFile);
 const listing = z.array(z.object({
   scriptName: z.string(), hostname: z.string(), lifecycle: z.enum(["running", "stopped"]),
+  type: z.enum(["service", "script"]).optional(),
   port: z.number().int().min(1).max(65535).nullable(),
 }));
 export type Script = z.output<typeof listing>[number];
@@ -31,6 +33,12 @@ export function scriptLookup(home: string) {
     if (cache.size >= 64) return Promise.reject(new Error("Too many script lookups. Try again shortly."));
     const result = cli(["script", "ls", "--workspace", workspaceId]).then((value) => {
       const entries = listing.parse(value);
+      for (const script of entries) {
+        if (script.type === "script") continue;
+        const name = script.scriptName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 40).replace(/-+$/, "") || "service";
+        const suffix = createHash("sha256").update(`${workspaceId}\0${script.scriptName}`).digest("hex").slice(0, 20);
+        script.hostname = `${name}--${suffix}.localhost`;
+      }
       for (const [host, id] of routes) if (id === workspaceId) routes.delete(host);
       for (const script of entries) if (isProxyHost(script.hostname)) {
         const owner = routes.get(script.hostname);
