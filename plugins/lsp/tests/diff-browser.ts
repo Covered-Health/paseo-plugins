@@ -25,7 +25,7 @@ const api: EditorApi = {
   inspect: async input => {
     calls.push(input.kind);
     if (input.path !== 'usage.ts' || input.position.line !== 1 || input.diffLine !== cell('new').content) throw new Error('Wrong diff coordinates');
-    return input.kind === 'highlights' ? { diagnostics: [], highlights: [{ start: { line: 1, character: 0 }, end: { line: 1, character: 5 } }, { start: { line: 1, character: 16 }, end: { line: 1, character: 21 } }] } : input.kind === 'hover' ? { diagnostics: [], hover: [{ text: 'const message: string', language: 'typescript' }] } : { diagnostics: [], signature: { label: 'greet(name: string): string', parameter: [6, 18], index: 0, count: 1 } };
+    return input.kind === 'highlights' ? { diagnostics: [], highlights: [{ start: { line: 1, character: 0 }, end: { line: 1, character: 5 } }, { start: { line: 1, character: 16 }, end: { line: 1, character: 21 } }] } : input.kind === 'hover' ? { diagnostics: [], scope: 'Cart.total()', hover: [{ text: 'const message: string', language: 'typescript' }] } : { diagnostics: [], signature: { label: 'greet(name: string): string', parameter: [6, 18], index: 0, count: 1 } };
   },
   lookup: async input => { calls.push(input.kind); return { targets, omitted: 0 }; },
   release: async () => ({}), rename: async () => { throw new Error('Unexpected rename'); },
@@ -42,6 +42,7 @@ async function run() {
   assert(hit(450).parentElement?.dataset.testid === 'diff-file-0-horizontal-scroll', 'Fixture must hit the unwrapped diff horizontal-scroll spacer');
   mouse(50); await pause(350); assert(calls.length === 0, 'Old side inspected');
   mouse(450); await pause(350); assert(document.querySelector('[data-lsp-diff-tooltip]')?.textContent?.includes('message: string'), 'Hover missing');
+  assert(document.querySelector('[data-lsp-diff-tooltip] [data-lsp-scope]')?.textContent === 'Cart.total()', 'Diff hover missing enclosing scope');
   hit(450).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: bounds.left + 450, clientY: bounds.top + 25 }));
   await pause(50);
   const highlight = document.querySelector<HTMLElement>('[data-lsp-diff-selection]');

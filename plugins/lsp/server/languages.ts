@@ -7,12 +7,13 @@ import { z } from 'zod';
 import { buffer, point, range, type Target, positionOffset, diagnostic, type Inspection, type RenameResult } from '../shared/contracts.ts';
 import { readConfig, selectServer, CONFIG_FILE, type ScopedServer } from './config.ts';
 import { extname } from 'node:path';
+import { documentScopes, enclosingScope } from './scope.ts';
 import { hoverContent, signatureInfo } from './details.ts';
 import { contained, checkedText } from './files.ts';
 import { renameFiles } from './rename.ts';
 
 const provider = z.union([z.boolean(), z.record(z.string(), z.unknown())]);
-const initialization = z.object({ capabilities: z.object({ positionEncoding: z.string().optional(), definitionProvider: provider.optional(), referencesProvider: provider.optional(), diagnosticProvider: provider.optional(), documentHighlightProvider: provider.optional(), hoverProvider: provider.optional(), signatureHelpProvider: provider.optional(), completionProvider: provider.optional(), renameProvider: provider.optional() }) });
+const initialization = z.object({ capabilities: z.object({ positionEncoding: z.string().optional(), definitionProvider: provider.optional(), referencesProvider: provider.optional(), diagnosticProvider: provider.optional(), documentHighlightProvider: provider.optional(), hoverProvider: provider.optional(), documentSymbolProvider: provider.optional(), signatureHelpProvider: provider.optional(), completionProvider: provider.optional(), renameProvider: provider.optional() }) });
 const completionItem = z.object({ label: z.string().max(8000), insertText: z.string().max(32000).optional(), insertTextFormat: z.number().optional(), detail: z.string().max(8000).optional(), textEdit: z.object({ newText: z.string().max(32000), range }).optional(), additionalTextEdits: z.array(z.unknown()).optional(), command: z.unknown().optional() });
 export function completionItems(value: unknown) {
   const response = z.union([z.null(), z.array(z.unknown()), z.object({ items: z.array(z.unknown()) })]).parse(value);
@@ -54,7 +55,7 @@ class Session {
   ready: Promise<z.output<typeof initialization>['capabilities']>;
   lastUsed = Date.now();
   private diagnostics = new Map<string, { version?: number; items: Inspection["diagnostics"] }>();
-  private documents = new Map<string, { text: string; version: number }>();
+  private documents = new Map<string, { text: string; version: number; scopes?: ReturnType<typeof documentScopes> }>();
   private queue: Promise<unknown> = Promise.resolve();
   private failure: Promise<never>;
   private reject!: (error: Error) => void;
@@ -92,7 +93,7 @@ class Session {
       const response = initialization.parse(await connection.sendRequest('initialize', {
         processId: process.pid, rootUri: pathToFileURL(root).href,
         workspaceFolders: [{ uri: pathToFileURL(root).href, name: root }],
-        capabilities: { general: { positionEncodings: ['utf-16'] }, workspace: { configuration: true, workspaceFolders: true, workspaceEdit: { documentChanges: true } }, window: { workDoneProgress: true }, textDocument: { definition: { linkSupport: true }, references: {}, documentHighlight: {}, rename: { prepareSupport: true }, hover: { contentFormat: ['markdown', 'plaintext'] }, signatureHelp: { contextSupport: true, signatureInformation: { documentationFormat: ['plaintext', 'markdown'], parameterInformation: { labelOffsetSupport: true }, activeParameterSupport: true } }, publishDiagnostics: { versionSupport: true }, diagnostic: { dynamicRegistration: false } } },
+        capabilities: { general: { positionEncodings: ['utf-16'] }, workspace: { configuration: true, workspaceFolders: true, workspaceEdit: { documentChanges: true } }, window: { workDoneProgress: true }, textDocument: { definition: { linkSupport: true }, references: {}, documentHighlight: {}, documentSymbol: { hierarchicalDocumentSymbolSupport: true }, rename: { prepareSupport: true }, hover: { contentFormat: ['markdown', 'plaintext'] }, signatureHelp: { contextSupport: true, signatureInformation: { documentationFormat: ['plaintext', 'markdown'], parameterInformation: { labelOffsetSupport: true }, activeParameterSupport: true } }, publishDiagnostics: { versionSupport: true }, diagnostic: { dynamicRegistration: false } } },
         initializationOptions: config.initializationOptions,
       }));
       if (response.capabilities.positionEncoding && response.capabilities.positionEncoding !== 'utf-16') throw new Error('Language server selected an unsupported position encoding. UTF-16 is required.');
@@ -152,7 +153,23 @@ class Session {
           }
           if (kind === 'completion') return { diagnostics: [], completions: capabilities.completionProvider ? completionItems(await this.connection.sendRequest('textDocument/completion', { textDocument: { uri: pathToFileURL(absolute).href }, position })) : [] };
           if (kind === 'signature') return { diagnostics: [], signature: capabilities.signatureHelpProvider ? signatureInfo(await this.connection.sendRequest('textDocument/signatureHelp', { textDocument: { uri: pathToFileURL(absolute).href }, position, context: { triggerKind: 1, isRetrigger: false } })) : null };
-          if (kind === 'hover') return { diagnostics: [], hover: capabilities.hoverProvider ? hoverContent(await this.connection.sendRequest('textDocument/hover', { textDocument: { uri: pathToFileURL(absolute).href }, position })) : null };
+          if (kind === 'hover') {
+            const uri = pathToFileURL(absolute).href;
+            const document = this.documents.get(uri)!;
+            const textDocument = { uri };
+            // The document object is replaced on didChange and removed on didClose.
+            // Either provider can work independently, including on whitespace.
+            const [hover, scopes] = await Promise.all([
+              capabilities.hoverProvider
+                ? this.connection.sendRequest('textDocument/hover', { textDocument, position }).then(hoverContent).catch(() => null)
+                : null,
+              capabilities.documentSymbolProvider
+                ? document.scopes ?? this.connection.sendRequest('textDocument/documentSymbol', { textDocument })
+                  .then(result => document.scopes = documentScopes(result, uri)).catch(() => [])
+                : [],
+            ]);
+            return { diagnostics: [], hover, scope: enclosingScope(scopes, position) };
+          }
           if (kind === 'diagnostics') {
             const uri = pathToFileURL(absolute).href;
             if (capabilities.diagnosticProvider) {

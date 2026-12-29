@@ -1,7 +1,7 @@
 import { nativePane } from './pane.ts';
 import { nativeEditors } from './native.ts';
 import { setResults } from './results.ts';
-import { appendCode } from './tooltip-code.ts';
+import { appendCode, prependScope } from './tooltip-code.ts';
 import type { EditorApi, Target, Inspection } from '../shared/contracts.ts';
 import type { IntelligenceColors } from './intelligence.ts';
 
@@ -152,7 +152,7 @@ export class DiffIntelligence {
   }
   private show(response: Inspection, source: NonNullable<DiffIntelligence['selected']>) {
     const blocks = response.hover ?? (response.signature ? [{ text: response.signature.label, language: source.point.path }, ...(response.signature.documentation ? [{ text: response.signature.documentation }] : [])] : []);
-    if (!blocks.length) return;
+    if (!blocks.length && !response.scope) return;
     this.tooltip.replaceChildren();
     for (const block of blocks) {
       const node = document.createElement(block.language ? 'code' : 'div'); node.style.display = 'block';
@@ -165,6 +165,7 @@ export class DiffIntelligence {
       } else if (block.language) appendCode(node, block.text, block.language); else node.textContent = block.text;
       this.tooltip.append(node);
     }
+    if (response.scope) prependScope(this.tooltip, response.scope);
     this.tooltip.style.cssText = `position:fixed;z-index:100000;max-width:min(600px,calc(100vw - 16px));max-height:40vh;overflow:auto;white-space:pre-wrap;padding:8px;border:1px solid ${this.colors.border};background:${this.colors.surface0};color:${this.colors.foreground};font:13px/1.5 monospace`;
     this.tooltip.style.left = Math.max(8, Math.min(source.x, innerWidth - this.tooltip.offsetWidth - 8)) + 'px';
     this.tooltip.style.top = Math.max(8, Math.min(source.y + 18, innerHeight - this.tooltip.offsetHeight - 8)) + 'px';

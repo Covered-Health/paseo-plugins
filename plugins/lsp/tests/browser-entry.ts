@@ -242,20 +242,24 @@ async function diagnosticsChecks() {
   const highlights = () => [...CSS.highlights.entries()].filter(([name]) => name.startsWith('paseo-lsp-'));
   const count = () => highlights().reduce((sum, [, highlight]) => sum + highlight.size, 0);
   try {
-    binding.view.dispatch({ changes: { from: 0, to: binding.view.state.doc.length, insert: 'value: int = "wrong"\n' } });
+    binding.view.dispatch({ changes: { from: 0, to: binding.view.state.doc.length, insert: 'class Cart:\n    def total(self):\n        value: int = "wrong"\n\n        return value\n' } });
     await until(() => count() > 0, 'No squiggle for unsaved Python type error: ' + errors.join(';'));
-    const line = binding.view.state.doc.line(1);
+    const line = binding.view.state.doc.line(3);
     const coords = binding.view.coordsAtPos(line.to - 3)!;
     binding.view.contentDOM.dispatchEvent(new MouseEvent('mousemove', { clientX: coords.left, clientY: (coords.top + coords.bottom) / 2, bubbles: true }));
     await until(() => !!document.querySelector<HTMLElement>('[data-lsp-tooltip]')?.textContent?.includes('Error'), 'Missing diagnostic mouseover');
     const tooltip = document.querySelector<HTMLElement>('[data-lsp-tooltip]')!;
-    if (tooltip.style.display === 'none') throw new Error('Diagnostic tooltip hidden');
+    await until(() => tooltip.querySelector('[data-lsp-scope]')?.textContent === 'Cart.total()', 'Missing diagnostic scope');
+    if (tooltip.style.display === 'none' || !tooltip.textContent?.includes('Error')) throw new Error('Diagnostic tooltip hidden');
+    const blank = binding.view.coordsAtPos(binding.view.state.doc.line(4).from)!;
+    binding.view.contentDOM.dispatchEvent(new MouseEvent('mousemove', { clientX: blank.left + 30, clientY: (blank.top + blank.bottom) / 2, bubbles: true }));
+    await until(() => tooltip.style.display !== 'none' && tooltip.textContent === 'Cart.total()', 'Blank line should show only the method path');
     binding.view.dispatch({ changes: { from: 0, to: binding.view.state.doc.length, insert: 'value: int = 1\n' } });
     await until(() => count() === 0, 'Old squiggle survived correction');
     if (binding.view.state.sliceDoc() !== 'value: int = 1\n') throw new Error('Highlights modified native text');
     await intelligence.dispose();
     if (highlights().length || document.querySelector('[data-lsp-tooltip]')) throw new Error('Diagnostic UI survived cleanup');
-    return ['unsaved Python diagnostics render squiggles', 'diagnostic mouseover', 'correction clears stale diagnostics', 'highlights preserve native text', 'diagnostic cleanup'];
+    return ['unsaved Python diagnostics render squiggles', 'diagnostic mouseover with scope', 'blank line method path', 'correction clears stale diagnostics', 'highlights preserve native text', 'diagnostic cleanup'];
   } finally {
     await intelligence.dispose(); binding.view.dispatch({ changes: { from: 0, to: binding.view.state.doc.length, insert: original } });
   }

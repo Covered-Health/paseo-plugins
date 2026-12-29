@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +56,20 @@ for (const extension of ['py', 'ts']) test(`${extension} diagnostics, hover, sig
     assert.equal(scoped?.length, 2, 'Expected parameter and scoped usage only');
     assert.ok(scoped?.every(range => range.start.line >= 2));
 
+    buffers[0].text = python
+      ? 'class Cart:\n    def total(self):\n        value = 1\n\n        return value\n\noutside = 2\n'
+      : 'class Cart {\n    total() {\n        const value = 1;\n\n        return value;\n    }}\nconst outside = 2;\n';
+    const over = (line: number, character = 0) => languages.inspect(root, 'diagnostics', path, buffers, { line, character }, 'hover');
+    assert.equal((await over(0)).scope, 'Cart');
+    assert.equal((await over(1)).scope, 'Cart.total()');
+    assert.equal((await over(3)).scope, 'Cart.total()', 'blank line inside a method');
+    const value = await over(4, 17);
+    assert.equal(value.scope, 'Cart.total()');
+    assert.ok(value.hover?.some(block => block.text.includes('value')), 'preserve normal symbol hover');
+    assert.equal((await over(6)).scope, undefined);
+    buffers[0].text = buffers[0].text.replace('total', 'subtotal');
+    assert.equal((await over(3)).scope, 'Cart.subtotal()', 'refresh after an unsaved edit');
+
   } finally { await languages.dispose(); await rm(root, { recursive: true, force: true }); }
 });
 
@@ -68,7 +82,16 @@ test('pull diagnostics work and pushed diagnostics with old versions are ignored
     await mkdir(join(root, '.paseo')); await writeFile(join(root, 'example.py'), buffers[0].text);
     const save = (initializationOptions: unknown) => writeFile(join(root, '.paseo/lsp.json'), JSON.stringify({ servers: { test: { command: process.execPath, args: [fileURLToPath(new URL('./recording-server.mjs', import.meta.url)), join(root, 'trace')], languages: { py: 'python' }, initializationOptions } } }));
     const inspect = () => languages.inspect(root, 'test', 'example.py', buffers, { line: 0, character: 0 });
+    const hover = () => languages.inspect(root, 'test', 'example.py', buffers, { line: 0, character: 0 }, 'hover');
+    await save({ symbols: [{ name: 'Example', kind: 5, range: item.range }] });
+    assert.equal((await hover()).scope, 'Example', 'scope without hover support');
+    await hover();
+    buffers[0].text = 'x = 3\n';
+    await hover();
+    const trace = await readFile(join(root, 'trace'), 'utf8');
+    assert.equal(trace.match(/"event":"symbols"/g)?.length, 2, 'one outline request per document version');
     await save({ pull: true, diagnostics: [item] });
+    assert.equal((await hover()).scope, undefined);
     assert.equal((await inspect()).diagnostics[0].message, item.message);
     await save({ versionOffset: -1, diagnostics: [item] });
     await inspect(); await new Promise(resolve => setTimeout(resolve, 50));

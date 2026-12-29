@@ -1,6 +1,6 @@
 import type { EditorView } from '@codemirror/view';
 import type { PluginTheme } from '@getpaseo/plugin';
-import { appendCode } from './tooltip-code.ts';
+import { appendCode, prependScope } from './tooltip-code.ts';
 import { Completions } from './completion.ts';
 import { nativeEditors, editorBuffers, type Binding } from './native.ts';
 import { positionOffset, type Diagnostic, type EditorApi, type Signature, type Target } from '../shared/contracts.ts';
@@ -81,7 +81,7 @@ export class Intelligence {
     const doc = binding.view.state.doc;
     this.hoverTimer = setTimeout(() => {
       if (items.length) this.showTooltip(items.map(item => `${item.severity === 1 ? 'Error' : item.severity === 2 ? 'Warning' : 'Info'}${item.source ? ` (${item.source}${item.code !== undefined ? ` ${item.code}` : ''})` : ''}: ${item.message}`).join('\n\n'), event.clientX, event.clientY, binding);
-      else void this.hover(binding, offset, doc, request, event.clientX, event.clientY);
+      void this.hover(binding, offset, doc, request, event.clientX, event.clientY, items.length > 0);
     }, 250);
   };
   private showTooltip(text: string, x: number, y: number, binding: Binding) {
@@ -93,21 +93,22 @@ export class Intelligence {
     this.tooltip.style.left = `${Math.max(8, Math.min(x, innerWidth - this.tooltip.offsetWidth - 8))}px`;
     this.tooltip.style.top = `${Math.max(8, Math.min(y + 18, innerHeight - this.tooltip.offsetHeight - 8))}px`;
   }
-  private async hover(binding: Binding, offset: number, doc: EditorView['state']['doc'], request: number, x: number, y: number) {
+  private async hover(binding: Binding, offset: number, doc: EditorView['state']['doc'], request: number, x: number, y: number, showingDiagnostic: boolean) {
     const siblings = nativeEditors(this.hostId, binding.pane.workspaceId), docs = siblings.map(item => item.view.state.doc);
     try {
       const line = doc.lineAt(offset);
       const response = await this.api.inspect({ kind: 'hover', workspaceId: binding.pane.workspaceId, editorId: this.editorId, path: binding.path, buffers: editorBuffers(binding, siblings), position: { line: line.number - 1, character: offset - line.from } });
       if (this.stopped || request !== this.hoverRequest || binding.view.state.doc !== doc || siblings.some((item, index) => item.view.state.doc !== docs[index])) return;
-      if (response.hover) {
+      if (!showingDiagnostic && (response.hover || response.scope)) {
         this.showTooltip('', x, y, binding);
-        for (const block of response.hover) {
+        for (const block of response.hover ?? []) {
           const element = document.createElement(block.language ? 'code' : 'div'); element.style.display = 'block'; element.style.marginBottom = '6px';
           if (block.language) appendCode(element, block.text, block.language); else element.textContent = block.text;
           this.tooltip.append(element);
         }
-        this.positionTooltip(x, y);
       }
+      if (response.scope) prependScope(this.tooltip, response.scope);
+      if (response.scope || response.hover) this.positionTooltip(x, y);
     } catch { /* Background mouseovers must not interrupt editing or produce repeated error toasts. */ }
   }
   private async symbols(context: NonNullable<Intelligence['signatureContext']>) {

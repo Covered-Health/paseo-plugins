@@ -20,3 +20,13 @@ export function appendCode(parent: HTMLElement, text: string, language: string) 
   }
   parent.append(text.slice(position));
 }
+
+export function prependScope(tooltip: HTMLElement, path: string) {
+  const heading = document.createElement('strong');
+  heading.dataset.lspScope = '';
+  heading.style.display = 'block';
+  heading.style.overflowWrap = 'anywhere';
+  if (tooltip.hasChildNodes()) heading.style.marginBottom = '6px';
+  heading.textContent = path;
+  tooltip.prepend(heading);
+}
