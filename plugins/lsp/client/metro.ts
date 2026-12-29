@@ -11,3 +11,7 @@ export function moduleIds(script: string, name: string) {
   return ids;
 }
 
+// Metro removes the lazy pane script tag once it loads, but keeps its path in the entry bundle.
+export function paneBundlePaths(script: string) {
+  return Array.from(script.matchAll(/"(\/_expo\/static\/js\/web\/pane-[\w-]+\.js)"/g), match => match[1]);
+}

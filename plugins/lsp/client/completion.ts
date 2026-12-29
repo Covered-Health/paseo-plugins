@@ -9,16 +9,18 @@ type ViewModule = typeof import('@codemirror/view');
 type LanguageModule = typeof import('@codemirror/language');
 type Runtime = { state: Host; view: ViewModule; language: LanguageModule; completion: typeof import('@codemirror/autocomplete') };
 
-import { moduleIds } from './metro.ts';
+import { moduleIds, paneBundlePaths } from './metro.ts';
 
 async function hostRuntime(view: EditorView): Promise<Runtime> {
   const requireHost = (globalThis as typeof globalThis & { __r?: (id: number) => unknown }).__r;
   if (!requireHost) throw new Error('Paseo\'s CodeMirror module loader is unavailable.');
   let state: Host | undefined, hostView: ViewModule | undefined, language: LanguageModule | undefined;
-  for (const script of document.querySelectorAll<HTMLScriptElement>('script[src]')) {
-    const url = new URL(script.src, document.baseURI);
+  const scripts = new Set(Array.from(document.querySelectorAll<HTMLScriptElement>('script[src]'), script => script.src));
+  for (const src of scripts) {
+    const url = new URL(src, document.baseURI);
     if (url.origin !== location.origin) continue;
     const text = await fetch(url.href).then(response => { if (!response.ok) throw new Error('Cannot read Paseo application bundle.'); return response.text(); });
+    for (const path of paneBundlePaths(text)) scripts.add(new URL(path, url).href);
     for (const id of moduleIds(text, 'EditorState')) {
       const candidate = requireHost(id) as Host;
       if (candidate?.EditorState === view.state.constructor) { state = candidate; break; }

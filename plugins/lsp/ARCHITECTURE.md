@@ -47,7 +47,7 @@ The adapter opens every target in native tabs, checks the returned source snapsh
 
 ## Completion
 
-The adapter finds the host's CodeMirror state, view and language modules through Metro's module loader and the application bundle, and verifies that their editor constructors match the recovered view. It loads the installed `@codemirror/autocomplete` implementation against those host modules, then installs it in a removable compartment per editor. The source requests LSP completions for the current unsaved buffers; CodeMirror handles presentation, filtering lifecycle and keyboard interaction. Results with unsupported snippet, command or additional-edit requirements are omitted. Stale responses and invalid edit ranges are ignored. Plugin disposal removes the compartments. Metro module discovery and CodeMirror DOM tiles are private interfaces and may require changes after Paseo updates.
+The adapter finds the host's CodeMirror state, view and language modules through Metro's module loader and the application bundle, and verifies that their editor constructors match the recovered view. Paseo 0.23 loads the editor in a separate pane bundle and removes its script tag after loading. The adapter follows the same-origin pane path in Metro’s entry bundle to find the editor modules. It loads the installed `@codemirror/autocomplete` implementation against those host modules, then installs it in a removable compartment per editor. The source requests LSP completions for the current unsaved buffers; CodeMirror handles presentation, filtering lifecycle and keyboard interaction. Results with unsupported snippet, command or additional-edit requirements are omitted. Stale responses and invalid edit ranges are ignored. Plugin disposal removes the compartments. Metro module discovery and CodeMirror DOM tiles are private interfaces and may require changes after Paseo updates.
 
 ## Alternatives revisited
 
@@ -73,7 +73,7 @@ A ty profile may use `command: "ty"`, `args: ["server"]`, and `languages: { "py"
 
 ## Scope and limits
 
-Private coupling is isolated in `client/native.ts`: the `__reactFiber$` DOM key, native source selector, pane-context shape and native file-open request shape. No Paseo application checkout was modified. This was tested on 0.11.2; future updates may require changes. The plugin's sidebar item mounts the host-scoped adapter, so its selected host and visibility affect activation.
+`client/pane.ts` reads private React provider props. In Paseo 0.23, the provider passes the tab target separately from the workspace and commands. The adapter reads them from the same provider and also accepts earlier layouts. `client/native.ts` finds the editable CodeMirror view and opens files through the pane commands. Future Paseo releases may change these interfaces. The plugin's sidebar item mounts the host-scoped adapter, so its selected host and visibility affect activation.
 
 Paseo owns dirty-buffer retention. The plugin supplies mounted buffers; other files come from the server’s disk view. Servers requiring client-driven file watchers are not supported yet. Workspace-external locations are omitted, with no traversal or reading of those targets. Limits: 30 buffers, 2 MiB per buffer, 8 MiB total, 500 unique targets, 30-second request deadline and five-minute idle eviction. Windows lacks the POSIX process-group termination behavior. Mobile is not supported.
 

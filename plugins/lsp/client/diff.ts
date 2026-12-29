@@ -1,4 +1,5 @@
-import { nativePane, nativeEditors } from './native.ts';
+import { nativePane } from './pane.ts';
+import { nativeEditors } from './native.ts';
 import { setResults } from './results.ts';
 import { appendCode } from './tooltip-code.ts';
 import type { EditorApi, Target, Inspection } from '../shared/contracts.ts';
